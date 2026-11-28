@@ -22,6 +22,7 @@
   /* the shared header is fixed on the home page; here it sits in the page flow */
   .site-header { position: static; }
   .tap-status { color: var(--ink-soft); }
+  .tap-thanks { color: var(--brand); font-weight: 600; margin-top: 6px; }
   .tap-box {
     background: #fff;
     border: 1px solid var(--border);
@@ -45,7 +46,10 @@
 </header>
 
 <main class="tap-main wrap">
-  <p id="tap-opening" class="tap-status">Opening your receipt…</p>
+  <div id="tap-opening">
+    <p class="tap-status">Opening your receipt…</p>
+    <p class="tap-thanks">🌱 Thank you for going paperless</p>
+  </div>
   <div id="tap-message" class="tap-box" style="display:none">
     <h1 id="tap-title"></h1>
     <p id="tap-text"></p>

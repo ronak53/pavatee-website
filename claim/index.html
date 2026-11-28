@@ -31,6 +31,17 @@
     margin: 20px 0;
     background: #fff;
   }
+  .thanks {
+    background: #e8f6f1;
+    border: 1px solid #b7e4d4;
+    color: var(--brand-dark);
+    border-radius: 12px;
+    padding: 14px 18px;
+    max-width: 480px;
+    margin: 12px auto 0;
+  }
+  .thanks strong { display: block; font-size: 1.1rem; margin-bottom: 2px; }
+  .thanks p { color: inherit; margin: 0; font-size: 0.95rem; }
   .error-box {
     background: #fdecea;
     color: #7a271a;
@@ -65,7 +76,10 @@
 
   <div id="state-ready" style="display:none">
     <h1>Your digital receipt</h1>
-    <p class="claim-status">Nothing printed on paper — here's your copy.</p>
+    <div class="thanks">
+      <strong>🌳 Thank you for saving paper!</strong>
+      <p>Your receipt came to your phone instead of the printer — about 38 cm of receipt paper saved. Every tap helps save trees. Tap again next time you shop.</p>
+    </div>
     <embed id="pdf-embed" class="pdf-frame" type="application/pdf">
     <a id="download-link" class="btn btn-primary" download="receipt.pdf">Download PDF</a>
   </div>
