@@ -42,6 +42,11 @@
   }
   .thanks strong { display: block; font-size: 1.1rem; margin-bottom: 2px; }
   .thanks p { color: inherit; margin: 0; font-size: 0.95rem; }
+  .save-row { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin: 18px 0 6px; }
+  .save-row .btn { border: 0; cursor: pointer; font-family: inherit; }
+  .btn-outline { background: #fff; color: var(--brand); border: 1px solid var(--brand) !important; }
+  .save-row [hidden] { display: none; }
+  .save-note { color: var(--ink-soft); font-size: 0.85rem; margin: 0; }
   .error-box {
     background: #fdecea;
     color: #7a271a;
@@ -80,8 +85,12 @@
       <strong>🌳 Thank you for saving paper!</strong>
       <p>Your receipt came to your phone instead of the printer — about 38 cm of receipt paper saved. Every tap helps save trees. Tap again next time you shop.</p>
     </div>
+    <div class="save-row">
+      <a id="download-link" class="btn btn-primary" download="pavatee-receipt.pdf">Download receipt</a>
+      <button id="share-btn" class="btn btn-outline" type="button" hidden>Share / Save</button>
+    </div>
+    <p class="save-note">This link works for 30 days. Download it to keep it for good.</p>
     <embed id="pdf-embed" class="pdf-frame" type="application/pdf">
-    <a id="download-link" class="btn btn-primary" download="receipt.pdf">Download PDF</a>
   </div>
 </main>
 
@@ -154,6 +163,24 @@
     }
   }
 
+  // Until there is an app: let the customer keep the receipt. The file name
+  // carries today's date; "Share / Save" opens the phone's own share sheet
+  // (Save to Files, email, ...) where the browser supports sharing files.
+  var fileName = "pavatee-receipt-" + new Date().toISOString().slice(0, 10) + ".pdf";
+  el("download-link").setAttribute("download", fileName);
+
+  function offerShare(blob) {
+    try {
+      var file = new File([blob], fileName, { type: "application/pdf" });
+      if (!navigator.canShare || !navigator.canShare({ files: [file] })) return;
+      var btn = el("share-btn");
+      btn.hidden = false;
+      btn.addEventListener("click", function () {
+        navigator.share({ files: [file], title: "Receipt" }).catch(function () { /* closed by the customer */ });
+      });
+    } catch (e) { /* no sharing on this browser: Download still works */ }
+  }
+
   async function show() {
     if (!ticket || !TICKET_RE.test(ticket)) {
       showError("This receipt link isn't valid. Ask the cashier, then tap again.");
@@ -173,9 +200,11 @@
     try {
       var pdf = await fetch(url, { cache: "no-store", referrerPolicy: "no-referrer" });
       if (!pdf.ok) throw new Error("pdf");
-      var blobUrl = URL.createObjectURL(await pdf.blob());
+      var blob = await pdf.blob();
+      var blobUrl = URL.createObjectURL(blob);
       el("pdf-embed").src = blobUrl;
       el("download-link").href = blobUrl;
+      offerShare(blob);
     } catch (e) {
       // Fall back to the short-lived link itself.
       el("pdf-embed").src = url;
