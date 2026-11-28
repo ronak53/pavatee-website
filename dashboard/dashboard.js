@@ -1,0 +1,405 @@
+// Pavatee dashboard. Talks only to the `dashboard` edge function; no
+// third-party script. Shows counts and times only, never receipt contents.
+// All text is set with textContent - nothing from the server becomes HTML.
+"use strict";
+
+(function () {
+  // On localhost (a developer's own machine) a local mock answers instead.
+  var API = location.hostname === "localhost"
+    ? "/mock-dashboard"
+    : "https://zsrkkgdoyodsmbqywoev.supabase.co/functions/v1/dashboard";
+  var TOKEN_KEY = "pavatee-dashboard-pass";
+  var MIN_FOR_RATES = 20;
+
+  var state = { period: "7d", store: "", device: "", includeTest: false, data: null, loading: 0 };
+
+  // ---- tiny DOM helpers ----
+  function $(id) { return document.getElementById(id); }
+  function el(tag, attrs, children) {
+    var n = document.createElement(tag);
+    if (attrs) for (var k in attrs) {
+      if (k === "text") n.textContent = attrs[k];
+      else if (k === "class") n.className = attrs[k];
+      else if (k === "style") n.style.cssText = attrs[k];   // CSSOM: allowed by the page's CSP
+      else n.setAttribute(k, attrs[k]);
+    }
+    (children || []).forEach(function (c) { if (c != null) n.appendChild(typeof c === "string" ? document.createTextNode(c) : c); });
+    return n;
+  }
+  function clear(n) { while (n.firstChild) n.removeChild(n.firstChild); return n; }
+  function fmt(n) { return Number(n || 0).toLocaleString("en-CA"); }
+  function pct(part, whole) {
+    if (!whole || whole < MIN_FOR_RATES) return null;
+    return Math.round((part / whole) * 1000) / 10;
+  }
+  function pctText(part, whole) {
+    var p = pct(part, whole);
+    return p == null ? "not enough data" : p + "%";
+  }
+  function tz() { return (state.data && state.data.period.time_zone) || "America/Halifax"; }
+  function dateTime(iso) {
+    if (!iso) return "—";
+    return new Date(iso).toLocaleString("en-CA", { timeZone: tz(), dateStyle: "medium", timeStyle: "short" });
+  }
+  function dayLabel(d) {
+    var p = d.split("-");
+    return new Date(Date.UTC(+p[0], +p[1] - 1, +p[2])).toLocaleDateString("en-CA", { timeZone: "UTC", month: "short", day: "numeric" });
+  }
+  function table(headers, rows, numCols) {
+    numCols = numCols || [];
+    var thead = el("tr", null, headers.map(function (h, i) { return el("th", { text: h, class: numCols.indexOf(i) >= 0 ? "num" : "" }); }));
+    var body = rows.map(function (r) {
+      return el("tr", null, r.map(function (c, i) {
+        var td = el("td", { class: numCols.indexOf(i) >= 0 ? "num" : "" });
+        if (c instanceof Node) td.appendChild(c); else td.textContent = c == null ? "—" : String(c);
+        return td;
+      }));
+    });
+    return el("table", { class: "data" }, [el("thead", null, [thead]), el("tbody", null, body)]);
+  }
+
+  // ---- talking to the server ----
+  function token() { try { return sessionStorage.getItem(TOKEN_KEY); } catch (_) { return null; } }
+  function setToken(t) { try { t ? sessionStorage.setItem(TOKEN_KEY, t) : sessionStorage.removeItem(TOKEN_KEY); } catch (_) {} }
+
+  function call(body, withToken) {
+    var headers = { "Content-Type": "application/json" };
+    if (withToken) headers.Authorization = "Bearer " + token();
+    return fetch(API, { method: "POST", headers: headers, body: JSON.stringify(body), cache: "no-store", referrerPolicy: "no-referrer" })
+      .then(function (res) {
+        return res.json().catch(function () { return {}; }).then(function (j) { return { status: res.status, body: j }; });
+      });
+  }
+
+  function showLogin(message) {
+    setToken(null);
+    $("app").hidden = true;
+    $("signout").hidden = true;
+    $("login").hidden = false;
+    $("login-error").textContent = message || "";
+    $("password").value = "";
+    $("password").focus();
+  }
+
+  function showApp() {
+    $("login").hidden = true;
+    $("app").hidden = false;
+    $("signout").hidden = false;
+    load();
+  }
+
+  function load() {
+    var mine = ++state.loading;
+    $("status").textContent = "Loading…";
+    call({
+      action: "data", period: state.period,
+      store: state.store || null, device: state.device || null, include_test: state.includeTest,
+    }, true).then(function (r) {
+      if (mine !== state.loading) return;
+      if (r.status === 401) return showLogin("Your sign-in has ended. Please sign in again.");
+      if (r.status !== 200) { $("status").textContent = "The dashboard is unavailable right now. Try again in a minute."; return; }
+      state.data = r.body;
+      render();
+    }).catch(function () {
+      if (mine === state.loading) $("status").textContent = "Couldn't reach the server. Check the internet connection.";
+    });
+  }
+
+  // ---- rendering ----
+  function render() {
+    var d = state.data;
+    var p = d.period;
+    $("status").textContent = "Period: " + dayLabel(p.from) + " – " + dayLabel(p.to) + " (" + p.time_zone +
+      "). Totals refresh every 15 minutes. Updated " + dateTime(p.generated_at);
+    fillFilters(d);
+    renderOverview(d);
+    renderTrend(d);
+    renderBusy(d);
+    renderTapping(d);
+    renderErrors(d);
+    renderDevices(d);
+  }
+
+  function fillFilters(d) {
+    var s = $("f-store"), v = $("f-device");
+    clear(s).appendChild(el("option", { value: "", text: "All stores" }));
+    d.stores.forEach(function (x) { s.appendChild(el("option", { value: x.id, text: x.name + (x.city ? " (" + x.city + ")" : "") })); });
+    s.value = state.store;
+    clear(v).appendChild(el("option", { value: "", text: "All devices" }));
+    d.all_devices.forEach(function (x) {
+      if (state.store && x.store_id !== state.store) return;
+      if (!state.includeTest && x.is_test) return;
+      v.appendChild(el("option", { value: x.device_id, text: (x.label || x.device_id) + (x.is_test ? " (test)" : "") }));
+    });
+    v.value = state.device;
+    document.querySelectorAll(".periods button").forEach(function (b) {
+      b.setAttribute("aria-pressed", String(b.getAttribute("data-period") === state.period));
+    });
+  }
+
+  function paper(d, receipts, printed) {
+    var st = d.settings;
+    var notPrinted = Math.max(0, receipts - printed);
+    var inches = notPrinted * (st.receipt_length_in || 15);
+    var metres = inches * 0.0254;
+    var grams = metres * ((st.paper_width_mm || 80) / 1000) * (st.paper_gsm || 55);
+    var trees = grams / 1000 / (st.paper_kg_per_tree || 37.5);
+    return { metres: metres, grams: grams, trees: trees };
+  }
+
+  function kpi(label, value, sub, change) {
+    var children = [el("div", { class: "label", text: label }), el("div", { class: "value", text: value })];
+    if (sub) children.push(el("div", { class: "sub", text: sub }));
+    if (change) children.push(change);
+    return el("div", { class: "kpi" }, children);
+  }
+
+  // lowerIsBetter: for paper, an increase is shown in red
+  function change(cur, prev, label, lowerIsBetter) {
+    if (state.period === "pilot") return null;
+    if (!prev) return el("div", { class: "sub", text: cur ? "new this period" : "no change" });
+    var diff = Math.round(((cur - prev) / prev) * 100);
+    var good = lowerIsBetter ? diff <= 0 : diff >= 0;
+    return el("div", { class: "sub " + (good ? "up" : "down"), text: (diff >= 0 ? "▲ " : "▼ ") + Math.abs(diff) + "% vs " + label });
+  }
+
+  function renderOverview(d) {
+    var t = d.totals, pr = d.previous;
+    var prevLabel = state.period === "today" ? "yesterday" : "previous period";
+    var pp = paper(d, t.receipts, t.printed);
+    var box = clear($("kpis"));
+    box.appendChild(kpi("Receipts", fmt(t.receipts), null, change(t.receipts, pr.receipts, prevLabel)));
+    box.appendChild(kpi("Tapped", fmt(t.tapped), "tap rate " + pctText(t.tapped, t.receipts), change(t.tapped, pr.tapped, prevLabel)));
+    box.appendChild(kpi("Printed", fmt(t.printed), "print rate " + pctText(t.printed, t.receipts), change(t.printed, pr.printed, prevLabel, true)));
+    box.appendChild(kpi("Paper saved (estimate)", pp.metres.toFixed(1) + " m",
+      fmt(t.receipts - t.printed) + " receipts never printed · " + (pp.trees < 0.01 ? pp.trees.toFixed(4) : pp.trees.toFixed(2)) + " trees"));
+    box.appendChild(kpi("Tap success", pctText(t.tap_ok, t.tap_attempts), fmt(t.tap_ok) + " of " + fmt(t.tap_attempts) + " taps found a receipt"));
+    box.appendChild(kpi("Uploads", pctText(t.uploaded, t.receipts), fmt(t.receipts - t.uploaded) + " receipts not uploaded"));
+
+    var g = clear($("groups"));
+    var parts = [
+      ["Tapped only", t.tapped_only, "g-tapped"], ["Tapped and printed", t.tapped_and_printed, "g-both"],
+      ["Printed only", t.printed_only, "g-printed"], ["Not taken", t.not_taken, "g-none"],
+    ];
+    var bar = el("div", { class: "bar", role: "img", "aria-label": "How receipts were taken" });
+    parts.forEach(function (x) {
+      if (t.receipts && x[1]) bar.appendChild(el("span", { class: x[2], style: "width:" + (100 * x[1] / t.receipts) + "%", title: x[0] + ": " + x[1] }));
+    });
+    g.appendChild(bar);
+    g.appendChild(el("div", { class: "legend" }, parts.map(function (x) {
+      return el("span", null, [el("i", { class: x[2] }), x[0] + " " + fmt(x[1]) + (t.receipts >= MIN_FOR_RATES ? " (" + pct(x[1], t.receipts) + "%)" : "")]);
+    })));
+  }
+
+  function renderTrend(d) {
+    var box = clear($("trend"));
+    var days = d.trend;
+    var max = Math.max.apply(null, days.map(function (x) { return x.receipts; }).concat([1]));
+    var chart = el("div", { class: "trend-chart", role: "img", "aria-label": "Receipts per day" });
+    days.forEach(function (x) {
+      var col = el("div", { class: "day", title: dayLabel(x.day) + ": " + x.receipts + " receipts, " + x.tapped + " tapped, " + x.printed + " printed" });
+      [["g-tapped", x.tapped_only], ["g-both", x.tapped_and_printed], ["g-printed", x.printed_only], ["g-none", x.not_taken]].forEach(function (s) {
+        if (s[1]) col.appendChild(el("span", { class: s[0], style: "height:" + (100 * s[1] / max) + "%" }));
+      });
+      chart.appendChild(col);
+    });
+    box.appendChild(chart);
+    if (days.length) box.appendChild(el("div", { class: "trend-axis" }, [
+      el("span", { text: dayLabel(days[0].day) }), el("span", { text: "most in a day: " + fmt(max) }), el("span", { text: dayLabel(days[days.length - 1].day) }),
+    ]));
+
+    // weekly tap rate, weeks starting Monday
+    var weeks = {};
+    days.forEach(function (x) {
+      var p = x.day.split("-"), dt = new Date(Date.UTC(+p[0], +p[1] - 1, +p[2]));
+      dt.setUTCDate(dt.getUTCDate() - ((dt.getUTCDay() + 6) % 7));
+      var k = dt.toISOString().slice(0, 10);
+      weeks[k] = weeks[k] || { receipts: 0, tapped: 0 };
+      weeks[k].receipts += x.receipts; weeks[k].tapped += x.tapped;
+    });
+    var rows = Object.keys(weeks).sort().map(function (k) {
+      return ["Week of " + dayLabel(k), fmt(weeks[k].receipts), fmt(weeks[k].tapped), pctText(weeks[k].tapped, weeks[k].receipts)];
+    });
+    clear($("weekly")).appendChild(table(["Week", "Receipts", "Tapped", "Tap rate"], rows, [1, 2, 3]));
+  }
+
+  function renderBusy(d) {
+    var box = clear($("busy"));
+    if (!d.busy.length) { box.appendChild(el("p", { class: "muted", text: "No sales in this period." })); return; }
+    var cells = {}, max = 1;
+    d.busy.forEach(function (c) { cells[c.dow + "-" + c.hour] = c; max = Math.max(max, c.receipts); });
+    var hours = []; for (var h = 0; h < 24; h++) hours.push(h);
+    var names = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+    var head = el("tr", null, [el("th")].concat(hours.map(function (h) { return el("th", { text: h % 3 === 0 ? String(h) : "" }); })));
+    var rows = names.map(function (n, i) {
+      return el("tr", null, [el("th", { text: n })].concat(hours.map(function (h) {
+        var c = cells[(i + 1) + "-" + h];
+        if (!c) return el("td", { style: "background:#f5f5f7" });
+        var a = 0.15 + 0.85 * (c.receipts / max);
+        return el("td", {
+          style: "background:rgba(15,102,86," + a.toFixed(2) + ")",
+          title: n + " " + h + ":00 – " + c.receipts + " receipts, tap rate " + pctText(c.tapped, c.receipts),
+          text: c.receipts > 99 ? "99+" : String(c.receipts),
+        });
+      })));
+    });
+    box.appendChild(el("table", { class: "heat" }, [el("thead", null, [head]), el("tbody", null, rows)]));
+    box.appendChild(el("p", { class: "muted small", text: "Busy times use the detailed records, kept for 13 months (since " + dayLabel(d.period.detail_since) + ")." }));
+  }
+
+  function renderTapping(d) {
+    var t = d.tapping, box = clear($("tapping"));
+    var res = t.results || {};
+    var total = Object.keys(res).reduce(function (s, k) { return s + res[k]; }, 0);
+    var names = { ok: "Found the receipt", none: "No receipt waiting", used: "Old link reused", bad: "Broken link", unknown: "Unknown tag" };
+    var left = el("div", null, [
+      el("h3", { text: "Tap results" }),
+      table(["Result", "Taps", "Share"], ["ok", "none", "used", "bad", "unknown"].filter(function (k) { return res[k]; }).map(function (k) {
+        return [names[k], fmt(res[k]), pctText(res[k], total)];
+      }).concat(t.unmatched ? [["Not matched to a device", fmt(t.unmatched), "—"]] : []), [1, 2]),
+    ]);
+    var ok = t.ok_seconds || {};
+    var buckets = [["under 10 s", ok.b0_10], ["10–20 s", ok.b10_20], ["20–30 s", ok.b20_30], ["30–45 s", ok.b30_45], ["45–60 s", ok.b45_60]];
+    var bmax = Math.max.apply(null, buckets.map(function (b) { return b[1] || 0; }).concat([1]));
+    var hist = el("div", { class: "hist" });
+    buckets.forEach(function (b) {
+      hist.appendChild(el("span", { text: b[0] }));
+      hist.appendChild(el("div", { class: "track" }, [el("div", { class: "fill", style: "width:" + (100 * (b[1] || 0) / bmax) + "%" })]));
+      hist.appendChild(el("span", { class: "num", text: fmt(b[1]) }));
+    });
+    var right = el("div", null, [
+      el("h3", { text: "Time from sale to tap" }),
+      el("p", { class: "muted small", text: ok.median != null ? "Half of the customers tapped within " + Number(ok.median).toFixed(1) + " s." : "No successful taps yet." }),
+      hist,
+    ]);
+    var n = t.none_after_sale || {};
+    var none = el("div", null, [
+      el("h3", { text: "Taps that found nothing" }),
+      table(["When", "Taps"], [
+        ["Within 60 s of a sale (already printed or taken)", fmt(n.within_60)],
+        ["Just after the 60 s window (60–120 s)", fmt(n.just_after)],
+        ["Long after a sale, or no sale at all", fmt(n.later_or_no_sale)],
+      ], [1]),
+    ]);
+    box.appendChild(el("div", { class: "two" }, [left, right]));
+    box.appendChild(none);
+  }
+
+  function renderErrors(d) {
+    var e = d.errors, t = d.totals, box = clear($("errors"));
+    var names = {
+      upload_failed: "Upload failed", close_failed: "Couldn't close a ticket", print_failed: "Print failed",
+      printer_unreachable: "Printer unreachable", printer_back: "Printer back", service_restart: "Device restarted",
+      learning_mode_start: "Learning mode started", learning_mode_done: "Learning mode done",
+      network_down: "Internet down", network_back: "Internet back",
+    };
+    var byType = {};
+    e.by_type_day.forEach(function (x) { byType[x.type] = (byType[x.type] || 0) + Number(x.count); });
+    var summary = [
+      "Upload success: " + pctText(t.uploaded, t.receipts) + " (" + fmt(t.upload_failed) + " failed uploads)",
+      e.worst_device ? "Most problems: " + e.worst_device.device_id + " (" + fmt(e.worst_device.count) + ")" : "No problems recorded.",
+    ];
+    box.appendChild(el("p", null, [summary.join(" · ")]));
+    box.appendChild(el("div", { class: "two" }, [
+      el("div", null, [el("h3", { text: "By type" }), table(["Event", "Count"], Object.keys(byType).sort().map(function (k) { return [names[k] || k, fmt(byType[k])]; }), [1])]),
+      el("div", null, [el("h3", { text: "By day" }), table(["Day", "Event", "Count"], e.by_type_day.slice().reverse().map(function (x) {
+        return [dayLabel(x.day), names[x.type] || x.type, fmt(x.count)];
+      }), [2])]),
+    ]));
+    box.appendChild(el("h3", { text: "Latest 50" }));
+    box.appendChild(el("div", { class: "scroll-x" }, [table(["When", "Device", "Event", "Count"], e.latest.map(function (x) {
+      return [dateTime(x.at), x.device_id, names[x.type] || x.type, fmt(x.count)];
+    }), [3])]));
+  }
+
+  function renderDevices(d) {
+    var rows = d.devices.map(function (x) {
+      var status = el("span", { class: "pill " + (x.online ? "ok" : "bad"), text: x.online ? "online" : "offline" });
+      var name = el("span", null, [(x.label || x.device_id) + " ", x.is_test ? el("span", { class: "pill test", text: "test" }) : null]);
+      return [name, x.store || "—", status, dateTime(x.last_seen_at), dateTime(x.last_sale_at),
+        x.printer_reachable == null ? "—" : x.printer_reachable ? "reachable" : "not reachable", x.version || "—"];
+    });
+    clear($("devices")).appendChild(table(["Device", "Store", "Status", "Last seen", "Last sale", "Printer", "Version"], rows));
+    $("devices").appendChild(el("p", { class: "muted small", text: "Offline = no heartbeat for 15 minutes." }));
+  }
+
+  // ---- CSV export of daily totals ----
+  function exportCsv() {
+    if (!state.data) return;
+    var cols = ["day", "store", "device_id", "is_test", "receipts", "tapped", "printed", "tapped_only", "printed_only",
+      "tapped_and_printed", "not_taken", "tap_attempts", "tap_ok", "tap_none", "upload_failed", "error_events"];
+    var esc = function (v) {
+      var s = v == null ? "" : String(v);
+      if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;            // no formulas when opened in a spreadsheet
+      return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+    };
+    var lines = [cols.join(",")].concat(state.data.daily.map(function (r) { return cols.map(function (c) { return esc(r[c]); }).join(","); }));
+    var blob = new Blob([lines.join("\n") + "\n"], { type: "text/csv" });
+    var a = el("a", { href: URL.createObjectURL(blob), download: "pavatee-daily-" + state.data.period.from + "-to-" + state.data.period.to + ".csv" });
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+  }
+
+  // ---- printable store report ----
+  function showReport() {
+    var d = state.data;
+    if (!d) return;
+    var t = d.totals, pp = paper(d, t.receipts, t.printed);
+    var store = d.stores.filter(function (s) { return s.id === state.store; })[0];
+    var title = store ? store.name : "All stores";
+    var r = clear($("store-report"));
+    r.appendChild(el("h1", { text: title + " — Pavatee report" }));
+    r.appendChild(el("p", { class: "muted", text: dayLabel(d.period.from) + " – " + dayLabel(d.period.to) + ", " + d.period.time_zone }));
+    var tapRate = pct(t.tapped, t.receipts);
+    r.appendChild(el("p", { text:
+      "There were " + fmt(t.receipts) + " receipts. " + fmt(t.tapped) + " customers took their receipt on their phone" +
+      (tapRate != null ? " (" + tapRate + "%)" : "") + ", and " + fmt(t.printed) + " receipts were printed on paper. " +
+      fmt(t.not_taken) + " receipts were neither tapped nor printed." }));
+    r.appendChild(el("p", { text:
+      "That saved about " + pp.metres.toFixed(1) + " metres of receipt paper (an estimate, " + (d.settings.receipt_length_in || 15) +
+      " inches per receipt)." }));
+    var busiest = d.busy.slice().sort(function (a, b) { return b.receipts - a.receipts; })[0];
+    var names = ["", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+    var items = [];
+    if (busiest) items.push("Busiest time: " + names[busiest.dow] + " around " + busiest.hour + ":00.");
+    if (d.tapping.ok_seconds && d.tapping.ok_seconds.median != null) items.push("Customers who tapped usually did so within " + Math.round(d.tapping.ok_seconds.median) + " seconds of paying.");
+    if (t.receipts < MIN_FOR_RATES) items.push("Fewer than " + MIN_FOR_RATES + " receipts so far, so percentages are not shown yet.");
+    if (items.length) r.appendChild(el("ul", null, items.map(function (s) { return el("li", { text: s }); })));
+    var actions = el("p", { class: "no-print" }, [
+      el("button", { class: "btn-small", type: "button", id: "print-report", text: "Print" }), " ",
+      el("button", { class: "btn-small", type: "button", id: "close-report", text: "Back to the dashboard" }),
+    ]);
+    r.appendChild(actions);
+    $("sections").hidden = true;
+    r.hidden = false;
+    $("print-report").addEventListener("click", function () { window.print(); });
+    $("close-report").addEventListener("click", function () { r.hidden = true; $("sections").hidden = false; });
+  }
+
+  // ---- wiring ----
+  document.addEventListener("DOMContentLoaded", function () {
+    $("login-form").addEventListener("submit", function (ev) {
+      ev.preventDefault();
+      var btn = ev.target.querySelector("button");
+      btn.disabled = true;
+      $("login-error").textContent = "";
+      call({ action: "login", username: $("username").value, password: $("password").value }, false).then(function (r) {
+        btn.disabled = false;
+        if (r.status === 200 && r.body.token) { setToken(r.body.token); $("password").value = ""; showApp(); }
+        else if (r.status === 401) showLogin("Wrong username or password.");
+        else showLogin("Sign-in is unavailable right now.");
+      }).catch(function () { btn.disabled = false; showLogin("Couldn't reach the server."); });
+    });
+    $("signout").addEventListener("click", function () { state.data = null; showLogin(""); });
+    document.querySelectorAll(".periods button").forEach(function (b) {
+      b.addEventListener("click", function () { state.period = b.getAttribute("data-period"); load(); });
+    });
+    $("f-store").addEventListener("change", function (e) { state.store = e.target.value; state.device = ""; load(); });
+    $("f-device").addEventListener("change", function (e) { state.device = e.target.value; load(); });
+    $("f-test").addEventListener("change", function (e) { state.includeTest = e.target.checked; state.device = ""; load(); });
+    $("csv").addEventListener("click", exportCsv);
+    $("report").addEventListener("click", showReport);
+
+    if (token()) showApp(); else showLogin("");
+  });
+})();

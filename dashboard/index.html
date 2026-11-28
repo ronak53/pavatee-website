@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dashboard — Pavatee</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://zsrkkgdoyodsmbqywoev.supabase.co; base-uri 'none'; form-action 'none'">
+<link rel="icon" type="image/svg+xml" href="../assets/logo.svg">
+<link rel="stylesheet" href="../style.css">
+<link rel="stylesheet" href="dashboard.css">
+<script src="dashboard.js" defer></script>
+</head>
+<body>
+
+<header class="site-header no-print">
+  <div class="wrap wrap--wide header-inner">
+    <a class="brand" href="https://pavatee.com">
+      <img class="brand-mark" src="../assets/logo.svg" alt="" width="32" height="32">
+      <span class="logo">Pavatee</span>
+    </a>
+    <button id="signout" class="link-btn" type="button" hidden>Sign out</button>
+  </div>
+</header>
+
+<main class="wrap wrap--wide dash">
+
+  <section id="login" class="login-box" hidden>
+    <h1>Dashboard</h1>
+    <form id="login-form" autocomplete="on">
+      <label>Username <input id="username" name="username" autocomplete="username" required value="admin"></label>
+      <label>Password <input id="password" name="password" type="password" autocomplete="current-password" required></label>
+      <button class="btn btn-primary" type="submit">Sign in</button>
+      <p id="login-error" class="error" role="alert"></p>
+    </form>
+  </section>
+
+  <section id="app" hidden>
+    <div class="filters no-print">
+      <div class="periods" role="group" aria-label="Period">
+        <button type="button" data-period="today">Today</button>
+        <button type="button" data-period="7d">7 days</button>
+        <button type="button" data-period="30d">30 days</button>
+        <button type="button" data-period="pilot">Whole pilot</button>
+      </div>
+      <label>Store <select id="f-store"><option value="">All stores</option></select></label>
+      <label>Device <select id="f-device"><option value="">All devices</option></select></label>
+      <label class="check"><input id="f-test" type="checkbox"> Include test devices</label>
+      <span class="spacer"></span>
+      <button id="csv" class="btn-small" type="button">Export CSV</button>
+      <button id="report" class="btn-small" type="button">Store report</button>
+    </div>
+
+    <p id="status" class="muted" role="status"></p>
+
+    <div id="sections">
+      <section class="card" aria-labelledby="h-overview">
+        <h2 id="h-overview">Overview</h2>
+        <div id="kpis" class="kpis"></div>
+        <div id="groups" class="groups"></div>
+      </section>
+
+      <section class="card" aria-labelledby="h-trend">
+        <h2 id="h-trend">Trend</h2>
+        <div id="trend"></div>
+        <h3>Weekly tap rate</h3>
+        <div id="weekly"></div>
+      </section>
+
+      <section class="card" aria-labelledby="h-busy">
+        <h2 id="h-busy">Busy times</h2>
+        <p class="muted small">Receipts per weekday and hour (store time). Hover or tap a cell for its tap rate.</p>
+        <div id="busy" class="scroll-x"></div>
+      </section>
+
+      <section class="card" aria-labelledby="h-tapping">
+        <h2 id="h-tapping">Tapping</h2>
+        <div id="tapping"></div>
+      </section>
+
+      <section class="card" aria-labelledby="h-errors">
+        <h2 id="h-errors">Errors</h2>
+        <div id="errors"></div>
+      </section>
+
+      <section class="card" aria-labelledby="h-devices">
+        <h2 id="h-devices">Devices</h2>
+        <div id="devices" class="scroll-x"></div>
+      </section>
+    </div>
+
+    <section id="store-report" class="report" hidden></section>
+  </section>
+</main>
+
+</body>
+</html>
