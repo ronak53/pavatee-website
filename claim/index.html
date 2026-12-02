@@ -6,7 +6,7 @@
 <title>Your digital receipt — Pavatee</title>
 <meta name="robots" content="noindex">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src https://zsrkkgdoyodsmbqywoev.supabase.co; object-src 'self' blob: https://zsrkkgdoyodsmbqywoev.supabase.co; frame-src 'self' blob: https://zsrkkgdoyodsmbqywoev.supabase.co; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src https://zsrkkgdoyodsmbqywoev.supabase.co; object-src 'self' blob: https://zsrkkgdoyodsmbqywoev.supabase.co; frame-src 'self' blob: https://zsrkkgdoyodsmbqywoev.supabase.co; base-uri 'none'; form-action 'none'">
 <link rel="icon" type="image/svg+xml" href="../assets/logo.svg">
 <link rel="stylesheet" href="../style.css">
 <style>
@@ -31,6 +31,17 @@
     margin: 20px 0;
     background: #fff;
   }
+  .receipt-img {
+    display: block;
+    width: 100%;
+    max-width: 480px;
+    height: auto;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    margin: 20px auto;
+    background: #fff;
+  }
+  .receipt-img[hidden], .pdf-frame[hidden] { display: none; }
   .thanks {
     background: #e8f6f1;
     border: 1px solid #b7e4d4;
@@ -90,7 +101,8 @@
       <button id="share-btn" class="btn btn-outline" type="button" hidden>Share / Save</button>
     </div>
     <p class="save-note">This link works for 30 days. Download it to keep it for good.</p>
-    <embed id="pdf-embed" class="pdf-frame" type="application/pdf">
+    <img id="receipt-img" class="receipt-img" alt="Your receipt" hidden>
+    <embed id="pdf-embed" class="pdf-frame" type="application/pdf" hidden>
   </div>
 </main>
 
@@ -181,6 +193,34 @@
     } catch (e) { /* no sharing on this browser: Download still works */ }
   }
 
+  // iPhone Safari (and Chrome on Android) won't show a PDF inside a page.
+  // The device's receipt PDF is one page holding one JPEG picture of the
+  // receipt, so the picture is taken out of the PDF and shown as a normal
+  // image. Returns a JPEG Blob, or null for any other PDF (then the PDF
+  // view below is used instead).
+  function receiptPicture(buffer) {
+    var bytes = new Uint8Array(buffer);
+    var text = new TextDecoder("latin1").decode(bytes);  // one character per byte
+    if ((text.match(/\/Subtype\s*\/Image/g) || []).length !== 1) return null;
+    var filter = text.indexOf("/DCTDecode");
+    if (filter < 0) return null;
+    var streamAt = text.indexOf("stream", filter);
+    if (streamAt < 0) return null;
+    var start = streamAt + 6;
+    if (text[start] === "\r") start++;
+    if (text[start] === "\n") start++;
+    var end = text.indexOf("endstream", start);
+    if (end < 0) return null;
+    while (end > start && !(bytes[end - 2] === 0xFF && bytes[end - 1] === 0xD9)) end--;
+    if (bytes[start] !== 0xFF || bytes[start + 1] !== 0xD8 || end <= start) return null;
+    return new Blob([bytes.slice(start, end)], { type: "image/jpeg" });
+  }
+
+  function showPdfView(src) {
+    el("pdf-embed").src = src;
+    el("pdf-embed").hidden = false;
+  }
+
   async function show() {
     if (!ticket || !TICKET_RE.test(ticket)) {
       showError("This receipt link isn't valid. Ask the cashier, then tap again.");
@@ -202,12 +242,21 @@
       if (!pdf.ok) throw new Error("pdf");
       var blob = await pdf.blob();
       var blobUrl = URL.createObjectURL(blob);
-      el("pdf-embed").src = blobUrl;
       el("download-link").href = blobUrl;
       offerShare(blob);
+      var picture = null;
+      try { picture = receiptPicture(await blob.arrayBuffer()); } catch (e) { picture = null; }
+      if (picture) {
+        var img = el("receipt-img");
+        img.onerror = function () { img.hidden = true; showPdfView(blobUrl); };
+        img.src = URL.createObjectURL(picture);
+        img.hidden = false;
+      } else {
+        showPdfView(blobUrl);
+      }
     } catch (e) {
       // Fall back to the short-lived link itself.
-      el("pdf-embed").src = url;
+      showPdfView(url);
       el("download-link").href = url;
     }
     showState("ready");
