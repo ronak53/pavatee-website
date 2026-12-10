@@ -312,15 +312,25 @@
     }), [3])]));
   }
 
+  // The device sends "<commit> <date>" of its deployed code (tools/pi_sync.sh);
+  // settings.device_version is the newest device code on GitHub.
+  function versionCell(version, expected) {
+    if (!version) return "—";
+    var current = expected && version === expected;
+    var note = current ? "latest" : !expected ? "" : / changed$/.test(version) ? "edited on device" : "not the latest code";
+    return el("span", null, [version + " ", note ? el("span", { class: "pill " + (current ? "ok" : "bad"), text: note }) : null]);
+  }
+
   function renderDevices(d) {
+    var expected = d.settings && typeof d.settings.device_version === "string" ? d.settings.device_version : "";
     var rows = d.devices.map(function (x) {
       var status = el("span", { class: "pill " + (x.online ? "ok" : "bad"), text: x.online ? "online" : "offline" });
       var name = el("span", null, [(x.label || x.device_id) + " ", x.is_test ? el("span", { class: "pill test", text: "test" }) : null]);
       return [name, x.store || "—", status, dateTime(x.last_seen_at), dateTime(x.last_sale_at),
-        x.printer_reachable == null ? "—" : x.printer_reachable ? "reachable" : "not reachable", x.version || "—"];
+        x.printer_reachable == null ? "—" : x.printer_reachable ? "reachable" : "not reachable", versionCell(x.version, expected)];
     });
     clear($("devices")).appendChild(table(["Device", "Store", "Status", "Last seen", "Last sale", "Printer", "Version"], rows));
-    $("devices").appendChild(el("p", { class: "muted small", text: "Offline = no heartbeat for 15 minutes." }));
+    $("devices").appendChild(el("p", { class: "muted small", text: "Offline = no heartbeat for 15 minutes." + (expected ? " Latest device code: " + expected + "." : "") }));
   }
 
   // ---- CSV export of daily totals ----
