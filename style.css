@@ -554,6 +554,28 @@ details p { padding: 0 40px 24px 0; margin: 0; font-size: 1.02rem; }
 
 .demo-video { width: 100%; aspect-ratio: 16 / 9; border-radius: 22px; display: block; background: #fbfbfd; }
 
+.explainer-wrap { position: relative; }
+
+/* "Sound on" button over the top-right corner of the demo video. */
+.sound-btn {
+  position: absolute; top: 44px; right: 44px; z-index: 2;
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 9px 16px; border: 0; border-radius: 999px;
+  background: rgba(20, 20, 22, 0.78); color: #fff;
+  font: inherit; font-size: 0.85rem; font-weight: 600; line-height: 1;
+  cursor: pointer; backdrop-filter: blur(6px);
+}
+.sound-btn:hover { background: rgba(20, 20, 22, 0.92); }
+.sound-btn:focus-visible { outline: 3px solid #4ade80; outline-offset: 2px; }
+.sound-btn .sound-on-waves { display: none; }
+.sound-btn.is-on .sound-on-waves { display: inline; }
+.sound-btn.is-on .sound-off-x { display: none; }
+
+/* Tall (phone) video: hidden until the page script switches to it on narrow screens. */
+.demo-video--tall { display: none; aspect-ratio: 9 / 16; max-width: 360px; margin: 0 auto; }
+.is-tall .demo-video--wide { display: none; }
+.is-tall .demo-video--tall { display: block; }
+
 @media (prefers-reduced-motion: reduce) {
   .hp-phone-move, .hp-pad, .hp-receipt, .hp-lock, .hp-target-glow, .hp-nfc, .hp-ripple { animation: none; }
   .hp-phone-move { transform: translate(18px, 48px) rotate(14deg); }
@@ -564,4 +586,6 @@ details p { padding: 0 40px 24px 0; margin: 0; font-size: 1.02rem; }
 
 @media (max-width: 640px) {
   .explainer-wrap { padding: 12px; border-radius: 22px; }
+  .sound-btn { top: 24px; right: 24px; padding: 8px 14px; }
+  .is-tall .sound-btn { top: 24px; right: 24px; }
 }
