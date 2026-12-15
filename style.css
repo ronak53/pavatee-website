@@ -571,10 +571,8 @@ details p { padding: 0 40px 24px 0; margin: 0; font-size: 1.02rem; }
 .sound-btn.is-on .sound-on-waves { display: inline; }
 .sound-btn.is-on .sound-off-x { display: none; }
 
-/* Tall (phone) video: hidden until the page script switches to it on narrow screens. */
-.demo-video--tall { display: none; aspect-ratio: 9 / 16; max-width: 360px; margin: 0 auto; }
-.is-tall .demo-video--wide { display: none; }
-.is-tall .demo-video--tall { display: block; }
+/* Phones: the page script puts the tall video in the same player and adds .is-tall. */
+.is-tall .demo-video { aspect-ratio: 9 / 16; max-width: 360px; margin: 0 auto; }
 
 @media (prefers-reduced-motion: reduce) {
   .hp-phone-move, .hp-pad, .hp-receipt, .hp-lock, .hp-target-glow, .hp-nfc, .hp-ripple { animation: none; }

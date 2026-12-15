@@ -7,7 +7,7 @@
 <meta name="description" content="Pavatee lets customers tap their phone for a digital receipt at any store, on any point-of-sale system. No app, no email, no phone number. No POS changes.">
 <meta name="theme-color" content="#ffffff">
 <link rel="icon" type="image/svg+xml" href="assets/logo.svg">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=3">
 <style>
   /* "No email or phone number": the site's green, like the receipt page's thank-you card */
   .hl-text { color: var(--brand); font-weight: 700; }
@@ -180,12 +180,10 @@
       <h2>The receipt is held, then handed over.</h2>
     </div>
     <div class="explainer-wrap" id="demo-video">
-      <!-- Wide video (computers, tablets). Phones get the tall video below instead. -->
-      <video class="demo-video demo-video--wide" id="demo-player" src="assets/pavatee-website-video-final-16x9.mp4"
+      <!-- One video only. Computers and tablets get the wide video; phones are switched to the tall one by the script below. -->
+      <video class="demo-video" id="demo-player" src="assets/pavatee-website-video-final.mp4"
+             data-tall-src="assets/pavatee-reel-full.mp4"
              autoplay muted loop playsinline controls preload="metadata"
-             aria-label="At a shop counter, a customer taps their phone on the Pavatee plate, a Receipt ready message appears, and the receipt opens on the phone with no app, email or phone number. Nothing is printed."></video>
-      <video class="demo-video demo-video--tall" id="demo-player-tall" data-src="assets/pavatee-reel-final-9x16.mp4"
-             muted loop playsinline controls preload="none"
              aria-label="At a shop counter, a customer taps their phone on the Pavatee plate, a Receipt ready message appears, and the receipt opens on the phone with no app, email or phone number. Nothing is printed."></video>
       <button class="sound-btn" id="sound-btn" type="button" aria-pressed="false">
         <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path class="sound-on-waves" d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/><path class="sound-off-x" d="m16 9 5 6m0-6-5 6"/></svg>
@@ -193,23 +191,17 @@
       </button>
     </div>
     <script>
-    // Phones (narrow screens) get the tall video; everything else gets the wide one.
-    // Only the video that is shown is downloaded.
+    // Phones (narrow screens) get the tall video in the same player; everything else keeps the wide one.
     (function () {
       var wrap = document.getElementById('demo-video');
-      var wide = document.getElementById('demo-player');
-      var tall = document.getElementById('demo-player-tall');
-      if (!wrap || !wide || !tall || !window.matchMedia) return;
+      var v = document.getElementById('demo-player');
+      if (!wrap || !v || !window.matchMedia) return;
       if (!window.matchMedia('(max-width: 640px)').matches) return;
       wrap.classList.add('is-tall');
-      wide.pause();
-      wide.removeAttribute('src');
-      wide.load();
-      tall.src = tall.getAttribute('data-src');
-      tall.preload = 'metadata';
+      v.src = v.getAttribute('data-tall-src');
+      v.load();
       if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-        tall.autoplay = true;
-        var p = tall.play();
+        var p = v.play();
         if (p && p.catch) p.catch(function () {});
       }
     })();
@@ -221,9 +213,8 @@
       var btn = document.getElementById('sound-btn');
       var label = document.getElementById('sound-label');
       if (!wrap || !btn || !label) return;
-      function current() {
-        return document.getElementById(wrap.classList.contains('is-tall') ? 'demo-player-tall' : 'demo-player');
-      }
+      var player = document.getElementById('demo-player');
+      function current() { return player; }
       function show() {
         var on = !current().muted;
         btn.setAttribute('aria-pressed', on ? 'true' : 'false');
@@ -243,10 +234,7 @@
         show();
       });
       // Keep the button in step if the viewer uses the player's own volume control.
-      ['demo-player', 'demo-player-tall'].forEach(function (id) {
-        var v = document.getElementById(id);
-        if (v) v.addEventListener('volumechange', show);
-      });
+      player.addEventListener('volumechange', show);
     })();
     </script>
   </div>
@@ -454,13 +442,11 @@
 // Respect "reduce motion": do not autoplay the demo video.
 (function () {
   var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  ['demo-player', 'demo-player-tall'].forEach(function (id) {
-    var v = document.getElementById(id);
-    if (v && reduce) {
-      v.removeAttribute('autoplay');
-      v.pause();
-    }
-  });
+  var v = document.getElementById('demo-player');
+  if (v && reduce) {
+    v.removeAttribute('autoplay');
+    v.pause();
+  }
 })();
 
 // Savings estimator: sales per day and the share who choose digital -> paper and trees.
