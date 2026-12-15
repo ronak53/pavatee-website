@@ -52,6 +52,17 @@
     margin: 12px auto 0;
   }
   .thanks strong { display: block; font-size: 1.1rem; margin-bottom: 2px; }
+  .private-row { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin: 4px 0 0; padding: 0; list-style: none; }
+  .private-row li {
+    background: #e8f6f1;
+    border: 1px solid #b7e4d4;
+    border-radius: 999px;
+    color: var(--brand);
+    font-size: 0.9rem;
+    font-weight: 700;
+    padding: 5px 14px;
+  }
+  .private-note { color: var(--brand); font-size: 0.9rem; font-weight: 600; margin: 8px 0 0; }
   .thanks p { color: inherit; margin: 0; font-size: 0.95rem; }
   .save-row { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin: 18px 0 6px; }
   .save-row .btn { border: 0; cursor: pointer; font-family: inherit; }
@@ -92,6 +103,12 @@
 
   <div id="state-ready" style="display:none">
     <h1>Your digital receipt</h1>
+    <ul class="private-row" aria-label="What you did not need">
+      <li>✓ No app</li>
+      <li>✓ No email</li>
+      <li>✓ No phone number</li>
+    </ul>
+    <p class="private-note">We never ask who you are. Just tap your phone.</p>
     <div class="thanks">
       <strong>🌳 Thank you for saving paper!</strong>
       <p>Your receipt came to your phone instead of the printer — about 38 cm of receipt paper saved. Every tap helps save trees. Tap again next time you shop.</p>

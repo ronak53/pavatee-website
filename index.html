@@ -4,10 +4,22 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Pavatee — Digital receipts for any POS</title>
-<meta name="description" content="Pavatee lets customers tap their phone for a digital receipt at any store, on any point-of-sale system. No app. No POS changes.">
+<meta name="description" content="Pavatee lets customers tap their phone for a digital receipt at any store, on any point-of-sale system. No app, no email, no phone number. No POS changes.">
 <meta name="theme-color" content="#ffffff">
 <link rel="icon" type="image/svg+xml" href="assets/logo.svg">
 <link rel="stylesheet" href="style.css">
+<style>
+  /* "No email or phone number": the site's green, like the receipt page's thank-you card */
+  .hl-text { color: var(--brand); font-weight: 700; }
+  .hero-points li.hl-pill {
+    color: var(--brand);
+    font-weight: 700;
+    background: #e8f6f1;
+    border: 1px solid #b7e4d4;
+    border-radius: 999px;
+    padding: 2px 12px 2px 10px;
+  }
+</style>
 </head>
 <body>
 
@@ -32,13 +44,14 @@
     <div class="hero-copy">
       <p class="eyebrow">Piloting in Halifax &amp; Bedford, NS</p>
       <h1>Make paper receipts <em>optional.</em></h1>
-      <p class="hero-sub">Customers tap their phone and the receipt is there. Your cashier still prints one with a button press when someone asks. It works with the POS and printer you already have.</p>
+      <p class="hero-sub">Customers tap their phone and the receipt is there, <strong class="hl-text">with no email or phone number to give.</strong> Your cashier still prints one with a button press when someone asks. It works with the POS and printer you already have.</p>
       <div class="hero-actions">
         <a class="btn btn-primary" href="#pilot">Bring it to my store</a>
         <a class="btn btn-ghost" href="#watch">Watch it work</a>
       </div>
       <ul class="hero-points">
         <li>No app to install</li>
+        <li class="hl-pill">No email or phone number</li>
         <li>No POS changes</li>
         <li>Paper on request</li>
       </ul>
@@ -194,7 +207,7 @@
       <li class="step">
         <span class="step-num">03</span>
         <h3>The customer taps</h3>
-        <p>Phone on the plate, Android or iPhone. The receipt opens in the browser. No app, no sign-in.</p>
+        <p>Phone on the plate, Android or iPhone. The receipt opens in the browser. No app, no sign-in, <strong class="hl-text">no email or phone number.</strong></p>
       </li>
     </ol>
     <p class="how-note">Customer wants paper? The cashier presses one button and it prints as usual.</p>
@@ -298,6 +311,10 @@
     <details>
       <summary>Do customers need an app?</summary>
       <p>No. They tap their phone on the plate and the receipt opens in the browser. It works on Android and iPhone, with no sign-in.</p>
+    </details>
+    <details>
+      <summary>Do customers have to give an email or phone number?</summary>
+      <p><strong class="hl-text">No.</strong> They tap their phone and the receipt opens. There is nothing to sign up for, and we never ask who they are.</p>
     </details>
     <details>
       <summary>Will it work with my POS?</summary>

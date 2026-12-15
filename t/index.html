@@ -23,6 +23,17 @@
   .site-header { position: static; }
   .tap-status { color: var(--ink-soft); }
   .tap-thanks { color: var(--brand); font-weight: 600; margin-top: 6px; }
+  .tap-private {
+    display: inline-block;
+    color: var(--brand);
+    font-weight: 700;
+    font-size: 0.9rem;
+    background: #e8f6f1;
+    border: 1px solid #b7e4d4;
+    border-radius: 999px;
+    padding: 5px 14px;
+    margin-top: 10px;
+  }
   .tap-box {
     background: #fff;
     border: 1px solid var(--border);
@@ -49,6 +60,7 @@
   <div id="tap-opening">
     <p class="tap-status">Opening your receipt…</p>
     <p class="tap-thanks">🌱 Thank you for going paperless</p>
+    <p class="tap-private">No app, no email, no phone number needed.</p>
   </div>
   <div id="tap-message" class="tap-box" style="display:none">
     <h1 id="tap-title"></h1>
