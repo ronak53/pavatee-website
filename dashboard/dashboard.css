@@ -38,6 +38,8 @@
 .kpi .label { font-size: 0.8rem; color: var(--ink-soft); }
 .kpi .value { font-size: 1.6rem; font-weight: 700; letter-spacing: -0.02em; line-height: 1.2; }
 .kpi .sub { font-size: 0.8rem; color: var(--ink-soft); }
+.kpi.win { background: #e8f6f1; border: 1px solid #b7e4d4; }
+.kpi.win .label, .kpi.win .value { color: var(--brand); }
 .kpi .up { color: #067647; }
 .kpi .down { color: #b42318; }
 
@@ -50,7 +52,7 @@
 .g-tapped { background: #14a37f; }
 .g-both { background: #0f6656; }
 .g-printed { background: #e0a526; }
-.g-none { background: #c7c7cc; }
+.g-none { background: #9fd8c4; }  /* not taken: no paper used, a light green win */
 
 .trend-chart { display: flex; align-items: flex-end; gap: 2px; height: 160px; border-bottom: 1px solid var(--border); padding-top: 8px; }
 .trend-chart .day { flex: 1; display: flex; flex-direction: column-reverse; min-width: 3px; height: 100%; }

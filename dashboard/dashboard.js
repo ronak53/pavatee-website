@@ -28,14 +28,16 @@
   }
   function clear(n) { while (n.firstChild) n.removeChild(n.firstChild); return n; }
   function fmt(n) { return Number(n || 0).toLocaleString("en-CA"); }
+  // Percentages are always shown; under MIN_FOR_RATES they are marked as a small sample.
   function pct(part, whole) {
-    if (!whole || whole < MIN_FOR_RATES) return null;
+    if (!whole) return null;
     return Math.round((part / whole) * 1000) / 10;
   }
   function pctText(part, whole) {
     var p = pct(part, whole);
-    return p == null ? "not enough data" : p + "%";
+    return p == null ? "—" : p + "%";
   }
+  function small(whole) { return whole && whole < MIN_FOR_RATES ? " · small sample" : ""; }
   function tz() { return (state.data && state.data.period.time_zone) || "America/Halifax"; }
   function dateTime(iso) {
     if (!iso) return "—";
@@ -168,18 +170,32 @@
     var prevLabel = state.period === "today" ? "yesterday" : "previous period";
     var pp = paper(d, t.receipts, t.printed);
     var box = clear($("kpis"));
+    // The win: every receipt that never reached paper (tapped, or not taken at all).
+    var noPaper = Math.max(0, t.receipts - t.printed), prevNoPaper = Math.max(0, pr.receipts - pr.printed);
     box.appendChild(kpi("Receipts", fmt(t.receipts), null, change(t.receipts, pr.receipts, prevLabel)));
-    box.appendChild(kpi("Tapped", fmt(t.tapped), "tap rate " + pctText(t.tapped, t.receipts), change(t.tapped, pr.tapped, prevLabel)));
-    box.appendChild(kpi("Printed", fmt(t.printed), "print rate " + pctText(t.printed, t.receipts), change(t.printed, pr.printed, prevLabel, true)));
+    var win = kpi("No paper", pctText(noPaper, t.receipts),
+      fmt(noPaper) + " of " + fmt(t.receipts) + " receipts never printed (tapped or not taken)" + small(t.receipts),
+      change(noPaper, prevNoPaper, prevLabel));
+    win.className += " win";
+    box.appendChild(win);
+    box.appendChild(kpi("Tapped", fmt(t.tapped), "tap rate " + pctText(t.tapped, t.receipts) + small(t.receipts), change(t.tapped, pr.tapped, prevLabel)));
+    box.appendChild(kpi("Printed", fmt(t.printed), "print rate " + pctText(t.printed, t.receipts) + small(t.receipts), change(t.printed, pr.printed, prevLabel, true)));
     box.appendChild(kpi("Paper saved (estimate)", pp.metres.toFixed(1) + " m",
       fmt(t.receipts - t.printed) + " receipts never printed · " + (pp.trees < 0.01 ? pp.trees.toFixed(4) : pp.trees.toFixed(2)) + " trees"));
-    box.appendChild(kpi("Tap success", pctText(t.tap_ok, t.tap_attempts), fmt(t.tap_ok) + " of " + fmt(t.tap_attempts) + " taps found a receipt"));
+    // Tap success counts real tries: found a receipt, or nothing was waiting. A link
+    // already used (the phone reading the tag twice, or an old link reopened) and an
+    // invalid link are listed but are not counted as failed tries.
+    var tries = (t.tap_ok || 0) + (t.tap_none || 0);
+    var tapParts = [fmt(t.tap_ok) + " found a receipt", fmt(t.tap_none) + " no receipt waiting (too late or no sale)"];
+    if (t.tap_used) tapParts.push(fmt(t.tap_used) + " link already used (double read)");
+    if (t.tap_bad) tapParts.push(fmt(t.tap_bad) + " invalid link");
+    box.appendChild(kpi("Tap success", pctText(t.tap_ok, tries), tapParts.join(" · ") + small(tries)));
     box.appendChild(kpi("Uploads", pctText(t.uploaded, t.receipts), fmt(t.receipts - t.uploaded) + " receipts not uploaded"));
 
     var g = clear($("groups"));
     var parts = [
       ["Tapped only", t.tapped_only, "g-tapped"], ["Tapped and printed", t.tapped_and_printed, "g-both"],
-      ["Printed only", t.printed_only, "g-printed"], ["Not taken", t.not_taken, "g-none"],
+      ["Printed only", t.printed_only, "g-printed"], ["Not taken (no paper)", t.not_taken, "g-none"],
     ];
     var bar = el("div", { class: "bar", role: "img", "aria-label": "How receipts were taken" });
     parts.forEach(function (x) {
@@ -187,7 +203,7 @@
     });
     g.appendChild(bar);
     g.appendChild(el("div", { class: "legend" }, parts.map(function (x) {
-      return el("span", null, [el("i", { class: x[2] }), x[0] + " " + fmt(x[1]) + (t.receipts >= MIN_FOR_RATES ? " (" + pct(x[1], t.receipts) + "%)" : "")]);
+      return el("span", null, [el("i", { class: x[2] }), x[0] + " " + fmt(x[1]) + (t.receipts ? " (" + pct(x[1], t.receipts) + "%)" : "")]);
     })));
   }
 
@@ -364,7 +380,7 @@
     r.appendChild(el("p", { text:
       "There were " + fmt(t.receipts) + " receipts. " + fmt(t.tapped) + " customers took their receipt on their phone" +
       (tapRate != null ? " (" + tapRate + "%)" : "") + ", and " + fmt(t.printed) + " receipts were printed on paper. " +
-      fmt(t.not_taken) + " receipts were neither tapped nor printed." }));
+      fmt(t.not_taken) + " receipts were neither tapped nor printed, so they used no paper either." }));
     r.appendChild(el("p", { text:
       "That saved about " + pp.metres.toFixed(1) + " metres of receipt paper (an estimate, " + (d.settings.receipt_length_in || 15) +
       " inches per receipt)." }));
@@ -373,7 +389,7 @@
     var items = [];
     if (busiest) items.push("Busiest time: " + names[busiest.dow] + " around " + busiest.hour + ":00.");
     if (d.tapping.ok_seconds && d.tapping.ok_seconds.median != null) items.push("Customers who tapped usually did so within " + Math.round(d.tapping.ok_seconds.median) + " seconds of paying.");
-    if (t.receipts < MIN_FOR_RATES) items.push("Fewer than " + MIN_FOR_RATES + " receipts so far, so percentages are not shown yet.");
+    if (t.receipts < MIN_FOR_RATES) items.push("Fewer than " + MIN_FOR_RATES + " receipts so far, so the percentages can still change a lot.");
     if (items.length) r.appendChild(el("ul", null, items.map(function (s) { return el("li", { text: s }); })));
     var actions = el("p", { class: "no-print" }, [
       el("button", { class: "btn-small", type: "button", id: "print-report", text: "Print" }), " ",
