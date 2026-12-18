@@ -275,7 +275,7 @@
       }).concat(t.unmatched ? [["Not matched to a device", fmt(t.unmatched), "—"]] : []), [1, 2]),
     ]);
     var ok = t.ok_seconds || {};
-    var buckets = [["under 10 s", ok.b0_10], ["10–20 s", ok.b10_20], ["20–30 s", ok.b20_30], ["30–45 s", ok.b30_45], ["45–60 s", ok.b45_60]];
+    var buckets = [["under 10 s", ok.b0_10], ["10–20 s", ok.b10_20], ["20–30 s", ok.b20_30], ["30–45 s", ok.b30_45], ["45–60 s", ok.b45_60]].concat(ok.b60_90 != null ? [["60–90 s", ok.b60_90]] : []);
     var bmax = Math.max.apply(null, buckets.map(function (b) { return b[1] || 0; }).concat([1]));
     var hist = el("div", { class: "hist" });
     buckets.forEach(function (b) {
@@ -292,8 +292,9 @@
     var none = el("div", null, [
       el("h3", { text: "Taps that found nothing" }),
       table(["When", "Taps"], [
-        ["Within 60 s of a sale (already printed or taken)", fmt(n.within_60)],
-        ["Just after the 60 s window (60–120 s)", fmt(n.just_after)],
+        // tap window 90 s (D39); n.within_60 is what the database sent before that change
+        ["Within " + (n.within_window != null ? "90" : "60") + " s of a sale (already printed or taken)", fmt(n.within_window != null ? n.within_window : n.within_60)],
+        ["Just after the " + (n.within_window != null ? "90 s window (90–180 s)" : "60 s window (60–120 s)"), fmt(n.just_after)],
         ["Long after a sale, or no sale at all", fmt(n.later_or_no_sale)],
       ], [1]),
     ]);
