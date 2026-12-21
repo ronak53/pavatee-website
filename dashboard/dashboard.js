@@ -105,6 +105,47 @@
     }).catch(function () {
       if (mine === state.loading) $("status").textContent = "Couldn't reach the server. Check the internet connection.";
     });
+    loadStorage();
+  }
+
+  // Storage gauge (receipt-device D49): asked separately, so a failure here
+  // never hides the totals. Sizes only.
+  function loadStorage() {
+    var box = $("storage");
+    call({ action: "storage" }, true).then(function (r) {
+      if (r.status !== 200) { clear(box).appendChild(el("p", { class: "muted", text: "Storage size unavailable right now." })); return; }
+      renderStorage(r.body);
+    }).catch(function () {
+      clear(box).appendChild(el("p", { class: "muted", text: "Storage size unavailable right now." }));
+    });
+  }
+
+  function size(bytes) {
+    var mb = Number(bytes || 0) / (1024 * 1024);
+    return mb >= 1024 ? (mb / 1024).toFixed(2) + " GB" : mb.toFixed(mb < 10 ? 1 : 0) + " MB";
+  }
+
+  function gaugeEl(title, g, extra) {
+    var shown = Math.min(100, Math.max(0, Number(g.percent) || 0));
+    var fill = el("span", { class: "fill" });
+    fill.style.width = shown + "%";
+    return el("div", { class: "gauge" + (g.warn ? " warn" : "") }, [
+      el("div", { class: "label" }, [
+        el("span", { text: title }),
+        el("strong", { text: size(g.bytes) + " of " + size(g.limit_bytes) + " (" + g.percent + " %)" + (g.warn ? " - nearly full" : "") }),
+      ]),
+      el("div", { class: "bar", role: "img", "aria-label": title + " " + g.percent + " percent full" }, [fill]),
+      extra ? el("div", { class: "muted", text: extra }) : null,
+    ]);
+  }
+
+  function renderStorage(s) {
+    var box = clear($("storage"));
+    box.appendChild(el("div", { class: "gauges" }, [
+      gaugeEl("Database", s.database),
+      gaugeEl("Receipt files (PDFs)", s.files, fmt(s.files.count) + " files"),
+    ]));
+    box.appendChild(el("p", { class: "muted", text: "Measured " + dateTime(s.measured_at) }));
   }
 
   // ---- rendering ----
