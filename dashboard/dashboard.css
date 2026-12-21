@@ -8,6 +8,12 @@
 .muted { color: var(--ink-soft); }
 .small { font-size: 0.85rem; }
 .error { color: #b42318; min-height: 1.5em; margin: 8px 0 0; }
+/* store logins (receipt-device D53) */
+.is-store .admin-only { display: none !important; }
+.login-set { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: flex-end; margin-top: 12px; }
+.login-set label { display: grid; gap: 4px; font-size: 0.85rem; color: var(--ink-soft); }
+.login-set input, .login-set select { font: inherit; padding: 6px 8px; border: 1px solid var(--border); border-radius: 8px; color: var(--ink); background: #fff; }
+.login-set p { flex-basis: 100%; margin: 0; }
 [hidden] { display: none !important; }
 
 .link-btn { background: none; border: 0; color: var(--brand); font: inherit; cursor: pointer; padding: 6px 0; }

@@ -29,7 +29,7 @@
   <section id="login" class="login-box" hidden>
     <h1>Dashboard</h1>
     <form id="login-form" autocomplete="on">
-      <label>Username <input id="username" name="username" autocomplete="username" required value="admin"></label>
+      <label>Username <input id="username" name="username" autocomplete="username" autocapitalize="none" required></label>
       <label>Password <input id="password" name="password" type="password" autocomplete="current-password" required></label>
       <button class="btn btn-primary" type="submit">Sign in</button>
       <p id="login-error" class="error" role="alert"></p>
@@ -44,17 +44,25 @@
         <button type="button" data-period="30d">30 days</button>
         <button type="button" data-period="pilot">Whole pilot</button>
       </div>
-      <label>Store <select id="f-store"><option value="">All stores</option></select></label>
-      <label>Device <select id="f-device"><option value="">All devices</option></select></label>
-      <label class="check"><input id="f-test" type="checkbox"> Include test devices</label>
+      <label class="admin-only">Store <select id="f-store"><option value="">All stores</option></select></label>
+      <label class="admin-only">Device <select id="f-device"><option value="">All devices</option></select></label>
+      <label class="check admin-only"><input id="f-test" type="checkbox"> Include test devices</label>
       <span class="spacer"></span>
-      <button id="csv" class="btn-small" type="button">Export CSV</button>
-      <button id="report" class="btn-small" type="button">Store report</button>
+      <button id="csv" class="btn-small admin-only" type="button">Export CSV</button>
+      <button id="report" class="btn-small admin-only" type="button">Store report</button>
     </div>
 
     <p id="status" class="muted" role="status"></p>
 
-    <div id="sections">
+    <!-- Store login (receipt-device D53): its own store only, counts only. -->
+    <div id="store-view" hidden>
+      <section class="card" aria-labelledby="h-store">
+        <h2 id="h-store">Your customers</h2>
+        <div id="store-visits"></div>
+      </section>
+    </div>
+
+    <div id="sections" class="admin-only">
       <section class="card" aria-labelledby="h-overview">
         <h2 id="h-overview">Overview</h2>
         <div id="kpis" class="kpis"></div>
@@ -79,6 +87,11 @@
         <div id="tapping"></div>
       </section>
 
+      <section class="card" aria-labelledby="h-visits">
+        <h2 id="h-visits">Returning customers</h2>
+        <div id="visits"></div>
+      </section>
+
       <section class="card" aria-labelledby="h-errors">
         <h2 id="h-errors">Errors</h2>
         <div id="errors"></div>
@@ -93,6 +106,19 @@
         <h2 id="h-storage">Storage</h2>
         <p class="muted">How full the plan is. Red above 80 %: delete sooner or move to a bigger plan.</p>
         <div id="storage"></div>
+      </section>
+
+      <section class="card" aria-labelledby="h-logins">
+        <h2 id="h-logins">Store logins</h2>
+        <p class="muted">Read-only: each login sees only its own store's counts (receipts, taps, returning customers). Passwords are stored only as a salted hash; nobody can read them back.</p>
+        <div id="logins"></div>
+        <form id="login-set" class="login-set" autocomplete="off">
+          <label>Username <input id="ls-user" autocomplete="off" autocapitalize="none" required pattern="[a-z0-9][a-z0-9_.\-]{2,39}"></label>
+          <label>Store <select id="ls-store" required></select></label>
+          <label>New password (12+ characters) <input id="ls-pw" type="password" autocomplete="new-password" minlength="12" required></label>
+          <button class="btn-small" type="submit">Save login</button>
+          <p id="ls-msg" class="muted" role="status"></p>
+        </form>
       </section>
     </div>
 

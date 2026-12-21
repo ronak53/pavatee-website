@@ -9,6 +9,7 @@
     ? "/mock-dashboard"
     : "https://zsrkkgdoyodsmbqywoev.supabase.co/functions/v1/dashboard";
   var TOKEN_KEY = "pavatee-dashboard-pass";
+  var ROLE_KEY = "pavatee-dashboard-role";   // only chooses what to show; the server decides what it answers
   var MIN_FOR_RATES = 20;
 
   var state = { period: "7d", store: "", device: "", includeTest: false, data: null, loading: 0 };
@@ -63,6 +64,9 @@
   // ---- talking to the server ----
   function token() { try { return sessionStorage.getItem(TOKEN_KEY); } catch (_) { return null; } }
   function setToken(t) { try { t ? sessionStorage.setItem(TOKEN_KEY, t) : sessionStorage.removeItem(TOKEN_KEY); } catch (_) {} }
+  function role() { try { return sessionStorage.getItem(ROLE_KEY) || "admin"; } catch (_) { return "admin"; } }
+  function setRole(r) { try { r ? sessionStorage.setItem(ROLE_KEY, r) : sessionStorage.removeItem(ROLE_KEY); } catch (_) {} }
+  function isStore() { return role() === "store"; }
 
   function call(body, withToken) {
     var headers = { "Content-Type": "application/json" };
@@ -75,6 +79,8 @@
 
   function showLogin(message) {
     setToken(null);
+    setRole(null);
+    document.body.classList.remove("is-store");
     $("app").hidden = true;
     $("signout").hidden = true;
     $("login").hidden = false;
@@ -84,6 +90,8 @@
   }
 
   function showApp() {
+    document.body.classList.toggle("is-store", isStore());
+    $("store-view").hidden = !isStore();
     $("login").hidden = true;
     $("app").hidden = false;
     $("signout").hidden = false;
@@ -93,6 +101,15 @@
   function load() {
     var mine = ++state.loading;
     $("status").textContent = "Loading…";
+    if (isStore()) {
+      document.querySelectorAll(".periods button").forEach(function (b) {
+        b.setAttribute("aria-pressed", String(b.getAttribute("data-period") === state.period));
+      });
+      loadVisits($("store-visits"), true, mine);
+      return;
+    }
+    loadVisits($("visits"), false, null);
+    loadLogins();
     call({
       action: "data", period: state.period,
       store: state.store || null, device: state.device || null, include_test: state.includeTest,
@@ -148,6 +165,119 @@
     box.appendChild(el("p", { class: "muted", text: "Measured " + dateTime(s.measured_at) }));
   }
 
+  // ---- Returning customers (receipt-device D52, D53) ----
+  // The server counts "new" and "returning" taps from the claim page; a new
+  // phone or cleared cookies count as new, so the share is a minimum.
+  function loadVisits(box, forStore, mine) {
+    call({
+      action: "visits", period: state.period,
+      store: state.store || null, device: state.device || null, include_test: state.includeTest,
+    }, true).then(function (r) {
+      if (mine != null && mine !== state.loading) return;
+      if (r.status === 401) return showLogin("Your sign-in has ended. Please sign in again.");
+      if (r.status !== 200) { clear(box).appendChild(el("p", { class: "muted", text: "Returning customers unavailable right now." })); return; }
+      renderVisits(box, r.body, forStore);
+      if (forStore) {
+        var own = (r.body.by_store || [])[0];
+        if (own && own.store) $("h-store").textContent = "Your customers - " + own.store;
+        var p = r.body.period;
+        $("status").textContent = "Period: " + dayLabel(p.from) + " – " + dayLabel(p.to) + " (" + p.time_zone + "). Counts refresh every 15 minutes.";
+      }
+    }).catch(function () {
+      clear(box).appendChild(el("p", { class: "muted", text: "Couldn't reach the server." }));
+      if (forStore) $("status").textContent = "Couldn't reach the server. Check the internet connection.";
+    });
+  }
+
+  function sumRows(rows) {
+    return rows.reduce(function (a, d) {
+      a.receipts += d.receipts || 0; a.tapped += d.tapped || 0;
+      a.new_taps += d.new_taps || 0; a.returning_taps += d.returning_taps || 0;
+      return a;
+    }, { receipts: 0, tapped: 0, new_taps: 0, returning_taps: 0 });
+  }
+
+  function shareText(ret, nw) { return pctText(ret, ret + nw); }
+
+  function renderVisits(box, v, forStore) {
+    clear(box);
+    var t = sumRows(v.by_day || []);
+    var counted = t.new_taps + t.returning_taps;
+    var kp = el("div", { class: "kpis" });
+    if (forStore) {
+      kp.appendChild(kpi("Receipts", fmt(t.receipts)));
+      kp.appendChild(kpi("Tapped", fmt(t.tapped), pctText(t.tapped, t.receipts) + " of receipts"));
+    }
+    kp.appendChild(kpi("Returning customers", fmt(t.returning_taps), "taps from a phone that tapped here on an earlier day"));
+    var share = kpi("Returning share", shareText(t.returning_taps, t.new_taps),
+      "of shoppers who tapped" + small(counted) + " · a minimum");
+    share.className += " win";
+    kp.appendChild(share);
+    box.appendChild(kp);
+    box.appendChild(el("p", { class: "muted small", text: "A new phone or cleared cookies count as new, so the real share is at least this. " +
+      "Nobody is identified: only \"new\" or \"returning\" is counted for each tap." }));
+
+    var weekRows = (v.by_week || []).map(function (w) {
+      return [dayLabel(w.week), fmt(w.receipts), fmt(w.tapped), fmt(w.returning_taps), shareText(w.returning_taps, w.new_taps)];
+    });
+    box.appendChild(el("h3", { text: "By week" }));
+    box.appendChild(el("div", { class: "scroll-x" }, [table(["Week of", "Receipts", "Tapped", "Returning", "Share"], weekRows, [1, 2, 3, 4])]));
+    if (forStore) {
+      var dayRows = (v.by_day || []).slice().reverse().map(function (d) {
+        return [dayLabel(d.day), fmt(d.receipts), fmt(d.tapped), fmt(d.returning_taps), shareText(d.returning_taps, d.new_taps)];
+      });
+      box.appendChild(el("h3", { text: "By day" }));
+      box.appendChild(el("div", { class: "scroll-x" }, [table(["Day", "Receipts", "Tapped", "Returning", "Share"], dayRows, [1, 2, 3, 4])]));
+    } else if ((v.by_store || []).length) {
+      var storeRows = v.by_store.map(function (s) {
+        return [s.store, fmt(s.new_taps + s.returning_taps), fmt(s.returning_taps), shareText(s.returning_taps, s.new_taps)];
+      });
+      box.appendChild(el("h3", { text: "By store" }));
+      box.appendChild(el("div", { class: "scroll-x" }, [table(["Store", "Taps counted", "Returning", "Share"], storeRows, [1, 2, 3])]));
+    }
+  }
+
+  // ---- Store logins (admin only; receipt-device D53) ----
+  function loadLogins() {
+    var box = $("logins");
+    call({ action: "store_logins" }, true).then(function (r) {
+      if (r.status !== 200) { clear(box).appendChild(el("p", { class: "muted", text: "Store logins unavailable right now." })); return; }
+      var rows = (r.body.logins || []).map(function (l) {
+        var btn = el("button", { class: "btn-small", type: "button", text: l.enabled ? "Switch off" : "Switch on" });
+        btn.addEventListener("click", function () {
+          btn.disabled = true;
+          call({ action: "enable_store_login", username: l.username, enabled: !l.enabled }, true).then(loadLogins, loadLogins);
+        });
+        return [l.username, l.store || "—", el("span", { class: "pill " + (l.enabled ? "ok" : "bad"), text: l.enabled ? "on" : "off" }), btn];
+      });
+      clear(box).appendChild(rows.length ? table(["Username", "Store", "Status", ""], rows)
+        : el("p", { class: "muted", text: "No store logins yet." }));
+    }).catch(function () { clear(box).appendChild(el("p", { class: "muted", text: "Couldn't reach the server." })); });
+  }
+
+  function fillLoginStores(d) {
+    var s = $("ls-store"), keep = s.value;
+    clear(s);
+    d.stores.forEach(function (x) { s.appendChild(el("option", { value: x.id, text: x.name + (x.city ? " (" + x.city + ")" : "") })); });
+    if (keep) s.value = keep;
+  }
+
+  function saveLogin(ev) {
+    ev.preventDefault();
+    var msg = $("ls-msg");
+    msg.textContent = "Saving…";
+    call({ action: "set_store_login", username: $("ls-user").value.trim().toLowerCase(), store_id: $("ls-store").value,
+      password: $("ls-pw").value }, true).then(function (r) {
+      $("ls-pw").value = "";   // never kept in the page
+      var e = r.body && r.body.error;
+      msg.textContent = r.status === 200 ? "Saved. Give the store its username and password in person."
+        : e === "weak_password" ? "The password needs at least 12 characters."
+        : e === "bad_username" ? "Username: 3-40 lower-case letters, digits, . _ or - (not admin)."
+        : e === "no_store" ? "That store no longer exists." : "Couldn't save right now.";
+      loadLogins();
+    }).catch(function () { $("ls-pw").value = ""; msg.textContent = "Couldn't reach the server."; });
+  }
+
   // ---- rendering ----
   function render() {
     var d = state.data;
@@ -155,6 +285,7 @@
     $("status").textContent = "Period: " + dayLabel(p.from) + " – " + dayLabel(p.to) + " (" + p.time_zone +
       "). Totals refresh every 15 minutes. Updated " + dateTime(p.generated_at);
     fillFilters(d);
+    fillLoginStores(d);
     renderOverview(d);
     renderTrend(d);
     renderBusy(d);
@@ -371,16 +502,19 @@
   }
 
   // The device sends "<commit> <date>" of its deployed code (tools/pi_sync.sh);
-  // settings.device_version is the newest device code on GitHub.
+  // settings.device_version is the device code each device should run: one
+  // version, or several separated by commas while v1 and v2 devices both run
+  // (for example "37c6f91 2026-12-21, e0c1cc4 2026-12-21").
   function versionCell(version, expected) {
     if (!version) return "—";
-    var current = expected && version === expected;
-    var note = current ? "latest" : !expected ? "" : / changed$/.test(version) ? "edited on device" : "not the latest code";
+    var current = expected.length > 0 && expected.indexOf(version) >= 0;
+    var note = current ? "latest" : !expected.length ? "" : / changed$/.test(version) ? "edited on device" : "not the latest code";
     return el("span", null, [version + " ", note ? el("span", { class: "pill " + (current ? "ok" : "bad"), text: note }) : null]);
   }
 
   function renderDevices(d) {
-    var expected = d.settings && typeof d.settings.device_version === "string" ? d.settings.device_version : "";
+    var expected = d.settings && typeof d.settings.device_version === "string"
+      ? d.settings.device_version.split(",").map(function (v) { return v.trim(); }).filter(Boolean) : [];
     var rows = d.devices.map(function (x) {
       var status = el("span", { class: "pill " + (x.online ? "ok" : "bad"), text: x.online ? "online" : "offline" });
       var name = el("span", null, [(x.label || x.device_id) + " ", x.is_test ? el("span", { class: "pill test", text: "test" }) : null]);
@@ -388,7 +522,7 @@
         x.printer_reachable == null ? "—" : x.printer_reachable ? "reachable" : "not reachable", versionCell(x.version, expected)];
     });
     clear($("devices")).appendChild(table(["Device", "Store", "Status", "Last seen", "Last sale", "Printer", "Version"], rows));
-    $("devices").appendChild(el("p", { class: "muted small", text: "Offline = no heartbeat for 15 minutes." + (expected ? " Latest device code: " + expected + "." : "") }));
+    $("devices").appendChild(el("p", { class: "muted small", text: "Offline = no heartbeat for 15 minutes." + (expected.length ? " Latest device code: " + expected.join(" or ") + "." : "") }));
   }
 
   // ---- CSV export of daily totals ----
@@ -453,7 +587,13 @@
       $("login-error").textContent = "";
       call({ action: "login", username: $("username").value, password: $("password").value }, false).then(function (r) {
         btn.disabled = false;
-        if (r.status === 200 && r.body.token) { setToken(r.body.token); $("password").value = ""; showApp(); }
+        if (r.status === 200 && r.body.token) {
+          setToken(r.body.token);
+          setRole(r.body.role === "store" ? "store" : "admin");
+          if (r.body.role === "store") $("h-store").textContent = "Your customers" + (r.body.store_name ? " - " + r.body.store_name : "");
+          $("password").value = "";
+          showApp();
+        }
         else if (r.status === 401) showLogin("Wrong username or password.");
         else showLogin("Sign-in is unavailable right now.");
       }).catch(function () { btn.disabled = false; showLogin("Couldn't reach the server."); });
@@ -467,6 +607,7 @@
     $("f-test").addEventListener("change", function (e) { state.includeTest = e.target.checked; state.device = ""; load(); });
     $("csv").addEventListener("click", exportCsv);
     $("report").addEventListener("click", showReport);
+    $("login-set").addEventListener("submit", saveLogin);
 
     if (token()) showApp(); else showLogin("");
   });

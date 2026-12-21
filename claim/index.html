@@ -69,6 +69,8 @@
   .btn-outline { background: #fff; color: var(--brand); border: 1px solid var(--brand) !important; }
   .save-row [hidden] { display: none; }
   .save-note { color: var(--ink-soft); font-size: 0.85rem; margin: 0; }
+  .download-ask { color: var(--ink); font-size: 0.95rem; margin: 18px 0 0; }
+  .download-ask strong { color: var(--brand-dark); }
   .error-box {
     background: #fdecea;
     color: #7a271a;
@@ -160,13 +162,13 @@
         <li id="streak-pavatee"></li>
       </ul>
       <div id="milestone" class="milestone" hidden></div>
-      <p class="streak-note">Your streak is kept in a cookie on this phone. We don't store it.</p>
+      <p class="streak-note">Your streak is kept in a cookie on this phone. We count that a returning customer tapped, never who.</p>
     </div>
+    <p class="download-ask"><strong>Please download your receipt.</strong> This link works for 7 days.</p>
     <div class="save-row">
       <a id="download-link" class="btn btn-primary" download="pavatee-receipt.pdf">Download receipt</a>
       <button id="share-btn" class="btn btn-outline" type="button" hidden>Share / Save</button>
     </div>
-    <p class="save-note">This link works for 30 days. Download it to keep it for good.</p>
     <img id="receipt-img" class="receipt-img" alt="Your receipt" hidden>
     <embed id="pdf-embed" class="pdf-frame" type="application/pdf" hidden>
   </div>
@@ -194,7 +196,7 @@
 (function () {
   // The page holds no Supabase key and reads no table or file directly. It
   // asks the `receipt` function, which only answers for a ticket handed out
-  // by a tap in the last 30 days, with a link to that one PDF valid a few
+  // by a tap in the last 7 days, with a link to that one PDF valid a few
   // minutes.
   var RECEIPT_URL = "https://zsrkkgdoyodsmbqywoev.supabase.co/functions/v1/receipt";
   var TICKET_RE = /^[A-Za-z0-9_-]{43}$/;
@@ -309,7 +311,7 @@
       return;
     }
     if (!url) {
-      showError("This receipt link isn't valid or has expired. Receipts are kept for 30 days.");
+      showError("This receipt link isn't valid or has expired. Receipts are kept for 7 days.");
       return;
     }
     try {
@@ -378,11 +380,28 @@
       var c = await res.json();
       if (!c || !validCounter(c.store) || !validCounter(c.pavatee)) return;
       showStreaks(c, typeof info.store_name === "string" && info.store_name.trim() ? info.store_name.trim() : null);
+      if (c.visit === "new" || c.visit === "returning") sendVisit(c.visit);
     } catch (e) {
       // no Worker yet, offline, blocked cookies, odd answer: show nothing
     } finally {
       if (timer) clearTimeout(timer);
     }
+  }
+
+  // D52: pass on one word - "new" or "returning" (this phone tapped at this
+  // store on an earlier day) - for this ticket. The server keeps it once per
+  // ticket as a daily count: no cookie, no shopper id. Fire and forget.
+  function sendVisit(visit) {
+    try {
+      fetch(RECEIPT_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ticket: ticket, visit: visit }),
+        cache: "no-store",
+        referrerPolicy: "no-referrer",
+        keepalive: true,
+      }).catch(function () { /* not counted, nothing else changes */ });
+    } catch (e) { /* not counted */ }
   }
 
   function showStreaks(c, storeName) {
