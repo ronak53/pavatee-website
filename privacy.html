@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Privacy — Pavatee</title>
+<meta name="description" content="What Pavatee keeps when you tap for a digital receipt, for how long, and how to turn it off.">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<link rel="icon" type="image/svg+xml" href="assets/logo.svg">
+<link rel="stylesheet" href="style.css?v=3">
+<style>
+  .site-header { position: static; }
+  .privacy { max-width: 720px; margin: 0 auto; padding: 40px 20px 64px; }
+  .privacy h1 { margin-bottom: 4px; }
+  .privacy h2 { margin-top: 32px; font-size: 1.2rem; }
+  .privacy .updated { color: var(--ink-soft); font-size: 0.9rem; margin-top: 0; }
+  .privacy .short { background: #f1f8f5; border: 1px solid var(--border); border-radius: 12px; padding: 14px 18px; }
+  .privacy li { margin: 4px 0; }
+  .privacy code { font-size: 0.92em; overflow-wrap: anywhere; }
+  .privacy table { border-collapse: collapse; width: 100%; font-size: 0.95rem; }
+  .privacy th, .privacy td { border-top: 1px solid var(--border); padding: 8px 6px; text-align: left; vertical-align: top; }
+</style>
+</head>
+<body>
+<header class="site-header">
+  <div class="wrap header-inner">
+    <a class="brand" href="./">
+      <img class="brand-mark" src="assets/logo.svg" alt="" width="32" height="32">
+      Pavatee
+    </a>
+  </div>
+</header>
+
+<main class="privacy">
+  <h1>Privacy</h1>
+  <p class="updated">Last updated 22 December 2026</p>
+
+  <div class="short">
+    <strong>The short version</strong>
+    <ul>
+      <li>No app, no account, no email, no phone number. We never ask who you are.</li>
+      <li>No ads, no tracking scripts, no visitor ID, and we never sell data.</li>
+      <li>Your receipt is deleted 7 days after the sale, or after 1 hour if nobody opens it.</li>
+      <li>One cookie on your phone keeps your tap streak. Tap <strong>Don't remember me</strong> to delete it and stop being counted.</li>
+    </ul>
+  </div>
+
+  <h2>Your receipt</h2>
+  <p>The Pavatee device in the store sends us a copy of your receipt, exactly as the till printed it, so that
+    we can show it on your phone. That can include the store's name and address, the date and time, the items,
+    prices, taxes and total, how you paid and, if the till prints them, the last digits of your card. We keep
+    it as a PDF, as text, and as the printer data it came from.</p>
+  <ul>
+    <li>A receipt nobody opens is deleted <strong>1 hour</strong> after the sale.</li>
+    <li>A receipt that was opened is deleted <strong>7 days</strong> after the sale. Please download it if you
+      want to keep it.</li>
+    <li>The device in the store deletes its own copy after 7 days. Devices that have not been updated yet may
+      keep their copy for up to 30 days.</li>
+    <li>Anyone who has your receipt link can open it while it works, so only share it with people you want
+      to see it.</li>
+  </ul>
+  <p>We never use card digits to recognise anyone.</p>
+
+  <h2>When you tap</h2>
+  <p>The tag at the counter does not read your phone. It opens a one-time link, and our server shows you the
+    receipt from the sale that just finished at that till.</p>
+  <ul>
+    <li>We note the time and the result of the tap (for example "receipt shown" or "link already used").</li>
+    <li>To stop one tap being counted twice, we keep a scrambled code made from your phone's IP address and
+      browser. It cannot be turned back into the address, and the next tap on that tag replaces it.</li>
+  </ul>
+
+  <h2>The streak cookie</h2>
+  <p>When your receipt opens, a cookie called <code>pv_streak</code> is saved on your phone. For each store, it
+    keeps a short code (not the store's name), how many days you have tapped there, and your first and last tap
+    day. That is all. It lets us show your streak and tell the store whether a tap came from a <em>new</em> or a
+    <em>returning</em> customer.</p>
+  <p>The cookie is only sent to the receipt pages on pavatee.com. Other websites cannot read it, and it is not
+    used for ads. It expires after about 400 days.</p>
+
+  <h2>What the store sees</h2>
+  <p>Only counts, such as "40 sales, 12 taps, 5 new and 7 returning customers today". The store never sees which
+    phone tapped, who you are, or your receipt through Pavatee.</p>
+
+  <h2>How long we keep things</h2>
+  <table>
+    <tr><th>What</th><th>How long</th></tr>
+    <tr><td>Your receipt (PDF, text and printer data)</td><td>1 hour if never opened, otherwise 7 days</td></tr>
+    <tr><td>Times and outcomes of each sale and tap (no receipt contents)</td><td>13 months</td></tr>
+    <tr><td>Daily totals for each store (sales, taps, new and returning customers)</td><td>As long as we run the service. They are only numbers and say nothing about any person.</td></tr>
+    <tr><td>The scrambled code against double taps</td><td>Until the next tap on that tag</td></tr>
+    <tr><td>The streak cookie on your phone</td><td>About 400 days, or until you delete it</td></tr>
+  </table>
+
+  <h2>Don't remember me</h2>
+  <p>Under your streak on the receipt page, tap <strong>Don't remember me</strong>. This deletes your streak
+    cookie and saves a small cookie, <code>pv_streak_off</code>, which only says "off". While it is there, your
+    taps are not counted, no streak is kept, and the store is not told whether you are new or returning. Your
+    receipts still come to your phone as normal.</p>
+  <p>Changed your mind? Tap <strong>Remember me</strong>, and your streak starts again from zero. If you clear
+    your browser's cookies, the "off" cookie goes too, so your next tap is counted again. Tap
+    <strong>Don't remember me</strong> once more if you still want to be left out.</p>
+
+  <h2>Who helps us run this</h2>
+  <ul>
+    <li><strong>Supabase</strong> stores the receipts and counts and runs our server code.</li>
+    <li><strong>Cloudflare</strong> runs the streak counter.</li>
+    <li><strong>GitHub Pages</strong> hosts this website.</li>
+  </ul>
+  <p>To deliver a page, these services see your connection, including your IP address, and may keep it in
+    their own logs under their own policies. We don't use it to identify you.</p>
+
+  <h2>What we don't do</h2>
+  <ul>
+    <li>We don't ask for or keep your name, email or phone number.</li>
+    <li>We don't use advertising or third-party tracking scripts, and we don't give you a visitor ID.</li>
+    <li>We don't sell or rent any data.</li>
+  </ul>
+
+  <h2>Questions or deletion</h2>
+  <!-- TODO (D55): the owner supplies the real contact address. Do not push this page until it is filled in. -->
+  <p>To ask a question, or to ask us to delete a receipt before its time is up, write to
+    <strong>[CONTACT EMAIL - TO BE SUPPLIED BY THE OWNER]</strong>. Tell us the store and the time of the sale.
+    We can't find a receipt by your name, because we never have it.</p>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <span class="footer-brand">
+      <img class="brand-mark" src="assets/logo.svg" alt="" width="20" height="20">
+      Pavatee
+    </span>
+    <span>&copy; 2026 Pavatee &middot; Halifax &amp; Bedford, Nova Scotia</span>
+  </div>
+</footer>
+</body>
+</html>

@@ -93,7 +93,11 @@
     font-weight: 700;
     padding: 6px 14px;
   }
-  .streak-note { color: var(--ink-soft); font-size: 0.8rem; margin: 8px 0 0; }
+  .streak-note { color: var(--ink-soft); font-size: 0.8rem; margin: 8px auto 0; max-width: 480px; }
+  .streak-note[hidden] { display: none; }
+  .streak-note a, .linklike { color: inherit; text-decoration: underline; }
+  .linklike { background: none; border: 0; padding: 0; font: inherit; cursor: pointer; }
+  .linklike:disabled { cursor: default; opacity: 0.6; }
   .milestone {
     background: #fff7e6;
     border: 1px solid #f3d9a4;
@@ -162,8 +166,11 @@
         <li id="streak-pavatee"></li>
       </ul>
       <div id="milestone" class="milestone" hidden></div>
-      <p class="streak-note">Your streak is kept in a cookie on this phone. We count that a returning customer tapped, never who.</p>
+      <p class="streak-note">A cookie on this phone remembers your streak and lets the store count returning customers, not who they are. No email, no phone, no ads.
+        <a href="../privacy.html">Privacy</a> &middot; <button id="forget-btn" class="linklike" type="button">Don't remember me</button></p>
     </div>
+    <p id="streak-off" class="streak-note" hidden aria-live="polite"><span id="streak-off-text">This phone is not remembered: no streak, and its taps are not counted.</span>
+      <a href="../privacy.html">Privacy</a> &middot; <button id="remember-btn" class="linklike" type="button">Remember me</button></p>
     <p class="download-ask"><strong>Please download your receipt.</strong> This link works for 7 days.</p>
     <div class="save-row">
       <a id="download-link" class="btn btn-primary" download="pavatee-receipt.pdf">Download receipt</a>
@@ -188,7 +195,7 @@
       <img class="brand-mark" src="../assets/logo.svg" alt="" width="20" height="20">
       Pavatee
     </span>
-    <span>&copy; 2026 Pavatee</span>
+    <span>&copy; 2026 Pavatee &middot; <a href="../privacy.html">Privacy</a></span>
   </div>
 </footer>
 
@@ -364,6 +371,9 @@
 
   async function streak(info) {
     if (!info || typeof info.store_key !== "string" || typeof info.sold_on !== "string") return;
+    // Cookies blocked: nothing can be remembered, so say nothing and count
+    // nothing (no counters, no notice, no visit word), like "Don't remember me".
+    if (navigator.cookieEnabled === false) return;
     var ctrl = typeof AbortController === "function" ? new AbortController() : null;
     var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, STREAK_TIMEOUT_MS) : null;
     try {
@@ -378,6 +388,7 @@
       });
       if (!res.ok) return;
       var c = await res.json();
+      if (c && c.remembered === false) { showNotRemembered(null); return; }  // D55: nothing counted
       if (!c || !validCounter(c.store) || !validCounter(c.pavatee)) return;
       showStreaks(c, typeof info.store_name === "string" && info.store_name.trim() ? info.store_name.trim() : null);
       if (c.visit === "new" || c.visit === "returning") sendVisit(c.visit);
@@ -387,6 +398,55 @@
       if (timer) clearTimeout(timer);
     }
   }
+
+  // ---- D55: "Don't remember me" ----
+  // Asks the Worker to delete the streak cookie and to stop counting this
+  // phone (a second cookie that only says "off"). The cookies are HttpOnly,
+  // so only the Worker can change them. "Remember me" turns counting back on.
+  async function setRemembered(remember, button, failText) {
+    button.disabled = true;
+    try {
+      var res = await fetch(STREAK_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: remember ? "remember" : "forget" }),
+        credentials: "same-origin",
+        cache: "no-store",
+        referrerPolicy: "no-referrer",
+      });
+      var c = res.ok ? await res.json() : null;
+      if (c && c.remembered === remember) return true;
+    } catch (e) { /* offline: say so below */ }
+    button.disabled = false;
+    el("streak-off-text").textContent = failText;
+    return false;
+  }
+
+  function showNotRemembered(message) {
+    el("streaks").hidden = true;
+    if (message) el("streak-off-text").textContent = message;
+    el("remember-btn").hidden = false;
+    el("remember-btn").disabled = false;
+    el("streak-off").hidden = false;
+  }
+
+  el("forget-btn").addEventListener("click", async function () {
+    var ok = await setRemembered(false, this, "Couldn't change that just now. Please try again.");
+    if (ok) {
+      showNotRemembered("Done. Your streak is deleted and this phone is no longer counted.");
+    } else {
+      el("streak-off").hidden = false;
+      el("remember-btn").hidden = true;
+    }
+  });
+
+  el("remember-btn").addEventListener("click", async function () {
+    var ok = await setRemembered(true, this, "Couldn't change that just now. Please try again.");
+    if (ok) {
+      this.hidden = true;
+      el("streak-off-text").textContent = "This phone will be remembered from your next tap.";
+    }
+  });
 
   // D52: pass on one word - "new" or "returning" (this phone tapped at this
   // store on an earlier day) - for this ticket. The server keeps it once per
